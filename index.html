@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Acres</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d3320; }
+  body { font-family: "Courier New", Consolas, monospace; font-weight: bold; color: #3a2616; user-select: none; }
+  canvas#game { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
+  img { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .panel {
+    background: #f0d9a4; border: 4px solid #7a4a21; border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #fbeccb, inset 0 0 0 4px #d9b877, 0 4px 0 rgba(0,0,0,.35);
+  }
+  #status { position: absolute; left: 12px; top: 12px; padding: 10px 14px; font-size: 16px; line-height: 1.5; min-width: 150px; }
+  #status .big { font-size: 19px; }
+  #status .gold { color: #9a6a00; }
+  #status img { width: 16px; height: 16px; vertical-align: -2px; margin-right: 4px; }
+  #buttons { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; }
+  button {
+    font: inherit; font-size: 15px; color: #3a2616; cursor: pointer; padding: 8px 12px;
+    background: #f0d9a4; border: 4px solid #7a4a21; border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #fbeccb, 0 4px 0 rgba(0,0,0,.35);
+  }
+  button:hover { background: #fbeccb; }
+  button:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px #fbeccb, 0 2px 0 rgba(0,0,0,.35); }
+  button:disabled { opacity: .45; cursor: default; }
+  button .k { opacity: .55; font-size: 12px; }
+
+  #storage { position: absolute; right: 12px; top: 72px; padding: 8px 12px; font-size: 14px; min-width: 150px; }
+  #storage h3 { margin: 0 0 4px; font-size: 13px; opacity: .7; }
+  #storage .g { display: flex; align-items: center; gap: 6px; line-height: 1.7; }
+  #storage .g img { width: 24px; height: 24px; }
+  #storage .g span:last-child { margin-left: auto; color: #9a6a00; }
+
+  #hotbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; }
+  .slot { position: relative; width: 52px; height: 52px; background: #d9b877; border: 3px solid #a8743a; border-radius: 4px; cursor: pointer; }
+  .slot img { position: absolute; left: 2px; top: 2px; width: 48px; height: 48px; }
+  .slot.sel { border-color: #e23b2e; background: #fbeccb; box-shadow: 0 0 0 2px #e23b2e; }
+  .slot.empty img { opacity: .3; }
+  .slot .key { position: absolute; left: 3px; top: 1px; font-size: 11px; opacity: .7; }
+  .slot .cnt { position: absolute; right: 3px; bottom: 0; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+  #hint { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); color: #fff; font-size: 15px; white-space: nowrap;
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none !important; }
+
+  #toasts { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none !important; max-width: 340px; }
+  .toast { padding: 8px 12px; font-size: 14px; animation: pop .15s ease-out; }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+  #floats { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
+  .float { position: absolute; font-size: 16px; white-space: nowrap; transform: translate(-50%, -100%);
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; animation: rise 1.1s ease-out forwards; }
+  @keyframes rise { to { margin-top: -46px; opacity: 0; } }
+
+  #modal { position: absolute; inset: 0; background: rgba(10,15,30,.55); display: flex; align-items: center; justify-content: center; }
+  #modal.hidden { display: none; }
+  #modalBox { padding: 20px 24px; max-width: 640px; width: calc(100% - 48px); max-height: calc(100% - 60px); overflow-y: auto; box-sizing: border-box; }
+  #modalBox h2 { margin: 0 0 4px; font-size: 24px; }
+  #modalBox .sub { margin-bottom: 12px; opacity: .8; }
+  #modalBox p, #modalBox li { font-size: 15px; line-height: 1.5; }
+  #modalBox ul { padding-left: 20px; }
+  #modalBox kbd { background: #fbeccb; border: 2px solid #a8743a; border-radius: 4px; padding: 0 5px; font: inherit; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 2px dashed #d9b877; }
+  .row img { width: 44px; height: 40px; object-fit: contain; flex: none; }
+  .row .info { flex: 1; min-width: 0; }
+  .row .info small { display: block; font-weight: normal; font-size: 13px; opacity: .85; }
+  .row .price { color: #9a6a00; white-space: nowrap; text-align: right; font-size: 14px; }
+  .row button { padding: 5px 9px; font-size: 14px; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #fade.on { opacity: 1; pointer-events: auto; }
+  #err { position: absolute; left: 0; right: 0; top: 0; background: #a11; color: #fff; padding: 8px; font-size: 13px; display: none; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="status" class="panel"></div>
+  <div id="buttons">
+    <button id="btnShop">Shop <span class="k">[Q]</span></button>
+    <button id="btnBuild">Build <span class="k">[B]</span></button>
+    <button id="btnHelp">Help <span class="k">[H]</span></button>
+  </div>
+  <div id="storage" class="panel"></div>
+  <div id="hint"></div>
+  <div id="hotbar" class="panel"></div>
+  <div id="toasts"></div>
+  <div id="floats"></div>
+</div>
+<div id="modal" class="hidden"><div id="modalBox" class="panel"></div></div>
+<div id="fade"></div>
+<div id="err"></div>
+<script>
+  window.onerror = function (msg, src, line) {
+    var e = document.getElementById('err');
+    e.style.display = 'block';
+    e.textContent = 'Error: ' + msg + ' (line ' + line + ')';
+  };
+</script>
+<script src="game.js"></script>
+</body>
+</html>
